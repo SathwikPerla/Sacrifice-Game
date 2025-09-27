@@ -3,6 +3,7 @@ import { Player, Platform, Obstacle, Princess } from "./entities";
 export interface GameCallbacks {
   onGameOver: () => void;
   onVictory: () => void;
+  onJump: () => void;
 }
 
 export class GameEngine {
@@ -105,6 +106,7 @@ export class GameEngine {
     if ((this.keys.has('ArrowUp') || this.keys.has('Space')) && this.player.isGrounded) {
       this.player.velocityY = jumpForce;
       this.player.isGrounded = false;
+      this.callbacks.onJump();
       console.log("Player jumped!");
     }
   }

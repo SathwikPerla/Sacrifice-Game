@@ -4,7 +4,7 @@ import { Game } from "./components/Game";
 import "@fontsource/inter";
 
 function App() {
-  const { setBackgroundMusic, setHitSound, setSuccessSound } = useAudio();
+  const { setBackgroundMusic, setHitSound, setSuccessSound, initJumpSoundManager, closeJumpSoundManager } = useAudio();
 
   // Initialize audio
   useEffect(() => {
@@ -20,7 +20,15 @@ function App() {
     const successAudio = new Audio("/sounds/success.mp3");
     successAudio.volume = 0.7;
     setSuccessSound(successAudio);
-  }, [setBackgroundMusic, setHitSound, setSuccessSound]);
+
+    // Initialize jump sound manager
+    initJumpSoundManager();
+
+    // Cleanup function
+    return () => {
+      closeJumpSoundManager();
+    };
+  }, [setBackgroundMusic, setHitSound, setSuccessSound, initJumpSoundManager, closeJumpSoundManager]);
 
   return (
     <div style={{ 

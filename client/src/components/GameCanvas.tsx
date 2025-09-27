@@ -7,7 +7,7 @@ export function GameCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameEngineRef = useRef<GameEngine | null>(null);
   const { end, victory } = useGameState();
-  const { playHit, playSuccess } = useAudio();
+  const { playHit, playSuccess, playJump } = useAudio();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -26,6 +26,9 @@ export function GameCanvas() {
       onVictory: () => {
         playSuccess();
         setTimeout(() => victory(), 1000);
+      },
+      onJump: () => {
+        playJump();
       }
     });
 
@@ -45,7 +48,7 @@ export function GameCanvas() {
       window.removeEventListener('resize', handleResize);
       gameEngine.stop();
     };
-  }, [end, victory, playHit, playSuccess]);
+  }, [end, victory, playHit, playSuccess, playJump]);
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
