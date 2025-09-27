@@ -70,11 +70,16 @@ export function GameCanvas() {
         padding: '15px',
         borderRadius: '10px',
         fontSize: '14px',
-        maxWidth: '300px'
+        maxWidth: '320px'
       }}>
         <div style={{ marginBottom: '10px', fontWeight: 'bold' }}>Controls:</div>
         <div>← → Arrow keys: Move</div>
         <div>↑ Arrow key / Space: Jump</div>
+        <div style={{ marginTop: '8px', color: '#ff9999' }}>
+          <strong>Sacrifice Powers:</strong>
+        </div>
+        <div style={{ color: '#ff9999' }}>Q: Speed boost (costs 1 ❤️)</div>
+        <div style={{ color: '#ff9999' }}>E: Jump boost (costs 1 ❤️)</div>
         <div style={{ marginTop: '10px', color: '#ffaa00' }}>
           🎯 Reach the princess at the end!
         </div>

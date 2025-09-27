@@ -1,4 +1,4 @@
-import { Player, Platform, Obstacle, Princess } from "./entities";
+import { Player, Platform, Obstacle, Princess, HealthPowerUp } from "./entities";
 
 export interface GameCallbacks {
   onGameOver: () => void;
@@ -13,6 +13,7 @@ export class GameEngine {
   private platforms: Platform[];
   private obstacles: Obstacle[];
   private princess: Princess;
+  private healthPowerUps: HealthPowerUp[];
   private camera: { x: number; y: number };
   private keys: Set<string>;
   private animationId: number | null;
@@ -32,6 +33,7 @@ export class GameEngine {
     this.player = new Player(100, canvas.height - 200);
     this.platforms = this.createPlatforms();
     this.obstacles = this.createObstacles();
+    this.healthPowerUps = this.createHealthPowerUps();
     this.princess = new Princess(this.levelWidth - 100, canvas.height - 300);
 
     this.setupEventListeners();
@@ -91,9 +93,27 @@ export class GameEngine {
     return obstacles;
   }
 
+  private createHealthPowerUps(): HealthPowerUp[] {
+    const powerUps: HealthPowerUp[] = [];
+    
+    // Place health power-ups strategically throughout the level
+    // These should be positioned where players might need health after sacrificing
+    powerUps.push(new HealthPowerUp(700, this.canvas.height - 120)); // After first demon
+    powerUps.push(new HealthPowerUp(1300, this.canvas.height - 280)); // On high platform
+    powerUps.push(new HealthPowerUp(1750, this.canvas.height - 130)); // Mid-level
+    powerUps.push(new HealthPowerUp(2050, this.canvas.height - 120)); // Near end demons
+    powerUps.push(new HealthPowerUp(2450, this.canvas.height - 250)); // High platform near end
+
+    return powerUps;
+  }
+
   private handleInput() {
-    const moveSpeed = 5;
-    const jumpForce = -15;
+    const baseMove = 5;
+    const baseJump = -15;
+    
+    // Apply player ability multipliers
+    const moveSpeed = baseMove * this.player.getSpeedMultiplier();
+    const jumpForce = baseJump * this.player.getJumpMultiplier();
 
     if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) {
       this.player.velocityX = -moveSpeed;
@@ -109,9 +129,30 @@ export class GameEngine {
       this.callbacks.onJump();
       console.log("Player jumped!");
     }
+
+    // Sacrifice mechanics - Q for speed boost, E for jump boost
+    if (this.keys.has('KeyQ') && this.player.sacrificeForSpeed()) {
+      console.log("Player sacrificed health for speed boost!");
+      this.keys.delete('KeyQ'); // Prevent holding key
+    }
+
+    if (this.keys.has('KeyE') && this.player.sacrificeForJump()) {
+      console.log("Player sacrificed health for jump boost!");
+      this.keys.delete('KeyE'); // Prevent holding key
+    }
   }
 
   private updatePhysics() {
+    // Update player abilities
+    this.player.update();
+
+    // Check if player died from lack of health
+    if (this.player.isDead()) {
+      console.log("Player died from lack of health!");
+      this.callbacks.onGameOver();
+      return;
+    }
+
     // Apply gravity
     this.player.velocityY += this.gravity;
 
@@ -141,21 +182,63 @@ export class GameEngine {
     // Update obstacles
     this.obstacles.forEach(obstacle => obstacle.update());
 
-    // Check for falling off the world
+    // Update health power-ups
+    this.healthPowerUps.forEach(powerUp => powerUp.update());
+
+    // Check for falling off the world - damage health instead of instant death
     if (this.player.y > this.canvas.height + 100) {
-      console.log("Player fell off the world!");
-      this.callbacks.onGameOver();
+      console.log("Player fell off the world! Losing 1 health.");
+      this.player.health--;
+      if (this.player.isDead()) {
+        console.log("Player died from falling!");
+        this.callbacks.onGameOver();
+        return;
+      } else {
+        // Reset player position to last safe spot
+        this.player.x = Math.max(100, this.player.x - 200);
+        this.player.y = this.canvas.height - 200;
+        this.player.velocityY = 0;
+        this.player.velocityX = 0;
+      }
     }
 
-    // Check obstacle collisions
+    // Check obstacle collisions - damage health instead of instant death
     for (const obstacle of this.obstacles) {
       if (this.player.x < obstacle.x + obstacle.width &&
           this.player.x + this.player.width > obstacle.x &&
           this.player.y < obstacle.y + obstacle.height &&
           this.player.y + this.player.height > obstacle.y) {
-        console.log("Player hit obstacle!");
-        this.callbacks.onGameOver();
-        return;
+        console.log("Player hit obstacle! Losing 1 health.");
+        this.player.health--;
+        
+        // Push player away from obstacle
+        if (this.player.x < obstacle.x) {
+          this.player.x = obstacle.x - this.player.width - 5;
+        } else {
+          this.player.x = obstacle.x + obstacle.width + 5;
+        }
+        this.player.velocityX = 0;
+        
+        if (this.player.isDead()) {
+          console.log("Player died from obstacle damage!");
+          this.callbacks.onGameOver();
+          return;
+        }
+        break; // Only take damage from one obstacle per frame
+      }
+    }
+
+    // Check health power-up collisions
+    for (const powerUp of this.healthPowerUps) {
+      if (!powerUp.collected &&
+          this.player.x < powerUp.x + powerUp.width &&
+          this.player.x + this.player.width > powerUp.x &&
+          this.player.y < powerUp.y + powerUp.height &&
+          this.player.y + this.player.height > powerUp.y) {
+        console.log("Player collected health power-up!");
+        powerUp.collected = true;
+        this.player.heal();
+        break;
       }
     }
 
@@ -192,6 +275,9 @@ export class GameEngine {
     // Render obstacles
     this.obstacles.forEach(obstacle => obstacle.render(this.ctx));
 
+    // Render health power-ups
+    this.healthPowerUps.forEach(powerUp => powerUp.render(this.ctx));
+
     // Render princess
     this.princess.render(this.ctx);
 
@@ -227,6 +313,35 @@ export class GameEngine {
     this.ctx.font = '14px Inter, sans-serif';
     this.ctx.textAlign = 'center';
     this.ctx.fillText(`Progress: ${Math.round(progress * 100)}%`, this.canvas.width / 2, barY - 10);
+
+    // Active abilities display
+    this.ctx.textAlign = 'left';
+    this.ctx.font = '16px Inter, sans-serif';
+    const abilityX = this.canvas.width - 200;
+    let abilityY = 100;
+
+    if (this.player.speedBoostTimeLeft > 0) {
+      this.ctx.fillStyle = 'rgba(255, 0, 0, 0.8)';
+      this.ctx.fillRect(abilityX - 5, abilityY - 20, 190, 25);
+      this.ctx.fillStyle = '#FFD700';
+      this.ctx.fillText(`🔥 Speed Boost: ${this.player.speedBoostTimeLeft.toFixed(1)}s`, abilityX, abilityY);
+      abilityY += 30;
+    }
+
+    if (this.player.jumpBoostTimeLeft > 0) {
+      this.ctx.fillStyle = 'rgba(255, 255, 0, 0.8)';
+      this.ctx.fillRect(abilityX - 5, abilityY - 20, 190, 25);
+      this.ctx.fillStyle = '#FFD700';
+      this.ctx.fillText(`⚡ Jump Boost: ${this.player.jumpBoostTimeLeft.toFixed(1)}s`, abilityX, abilityY);
+      abilityY += 30;
+    }
+
+    // Health display (backup to player hearts)
+    this.ctx.textAlign = 'right';
+    this.ctx.fillStyle = 'white';
+    this.ctx.font = '18px Inter, sans-serif';
+    const healthText = `❤️ ${this.player.health}/${this.player.maxHealth}`;
+    this.ctx.fillText(healthText, this.canvas.width - 20, 50);
   }
 
   private gameLoop = () => {
