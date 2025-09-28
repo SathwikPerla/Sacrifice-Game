@@ -16,7 +16,7 @@ interface GameState {
 export const useGameState = create<GameState>()(
   subscribeWithSelector((set) => ({
     phase: "ready",
-    
+
     start: () => {
       console.log("Game starting...");
       set((state) => {
@@ -26,17 +26,18 @@ export const useGameState = create<GameState>()(
         return {};
       });
     },
-    
+
     restart: () => {
       console.log("Game restarting...");
       set(() => ({ phase: "ready" }));
     },
-    
+
     end: () => {
       console.log("Game ended (lost)");
       set((state) => {
         if (state.phase === "playing") {
-          return { phase: "ended" };
+          // Instantly return to start screen
+          return { phase: "ready" };
         }
         return {};
       });
@@ -50,6 +51,6 @@ export const useGameState = create<GameState>()(
         }
         return {};
       });
-    }
+    },
   }))
 );
